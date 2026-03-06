@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Mini MOBA</title>
+
+<style>
+
+body{
+margin:0;
+background:#111;
+color:white;
+font-family:sans-serif;
+text-align:center;
+}
+
+canvas{
+background:#1a1a1a;
+display:block;
+margin:auto;
+border:2px solid white;
+}
+
+#menu button{
+padding:10px;
+margin:10px;
+font-size:18px;
+}
+
+#shop{
+position:absolute;
+top:10px;
+right:10px;
+background:#000a;
+padding:10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="menu">
+
+<h2>キャラを選択</h2>
+
+<button onclick="startGame('tank')">タンク</button>
+<button onclick="startGame('mage')">メイジ</button>
+<button onclick="startGame('assassin')">アサシン</button>
+
+</div>
+
+<canvas id="game" width="1200" height="700"></canvas>
+
+<div id="shop" style="display:none">
+
+Gold:<span id="gold">0</span><br>
+Level:<span id="level">1</span><br><br>
+
+<button onclick="buy('damage')">剣 +10 (100)</button><br>
+<button onclick="buy('hp')">HP +50 (80)</button><br>
+<button onclick="buy('speed')">速度 +0.3 (70)</button>
+
+</div>
+
+<script>
+
+const canvas=document.getElementById("game")
+const ctx=canvas.getContext("2d")
+
+let keys={}
+
+document.addEventListener("keydown",e=>{
+keys[e.key.toLowerCase()]=true
+})
+
+document.addEventListener("keyup",e=>{
+keys[e.key.toLowerCase()]=false
+})
+
+function dist(a,b){
+return Math.hypot(a.x-b.x,a.y-b.y)
+}
+
+function drawCircle(x,y,r,c){
+ctx.fillStyle=c
+ctx.beginPath()
+ctx.arc(x,y,r,0,Math.PI*2)
+ctx.fill()
+}
+
+function drawHP(x,y,hp,max){
+
+ctx.fillStyle="white"
+ctx.fillRect(x-20,y-30,40,4)
+
+ctx.fillStyle="lime"
+ctx.fillRect(x-20,y-30,40*(hp/max),4)
+
+}
+
+let player
+let heroes=[]
+let minions=[]
+
+let gold=0
+let xp=0
+let level=1
+
+let gameStarted=false
+
+function startGame(type){
+
+document.getElementById("menu").style.display="none"
+document.getElementById("shop").style.display="block"
+
+gameStarted=true
+
+if(type=="tank"){
+player={
+x:100,
+y:350,
+hp:500,
+max:500,
+damage:8,
+speed:2,
+team:"blue",
+cd1:0,
+cd2:0
+}
+}
+
+if(type=="mage"){
+player={
+x:100,
+y:350,
+hp:280,
+max:280,
+damage:15,
+speed:2.3,
+team:"blue",
+cd1:0,
+cd2:0
+}
+}
+
+if(type=="assassin"){
+player={
+x:100,
+y:350,
+hp:250,
+max:250,
+damage:12,
+speed:3,
+team:"blue",
+cd1:0,
+cd2:0
+}
+}
+
+spawnHeroes()
+
+}
+
+function spawnHeroes(){
+
+for(let i=0;i<5;i++){
+
+heroes.push({
+
+x:1050,
+y:150+i*100,
+hp:300,
+max:300,
+damage:8,
+team:"red"
+
+})
+
+}
+
+}
+
+function spawnMinions(){
+
+let lanes=[150,350,550]
+
+lanes.forEach(y=>{
+
+minions.push({x:120,y:y,team:"blue",hp:80})
+minions.push({x:1080,y:y,team:"red",hp:80})
+
+})
+
+}
+
+setInterval(spawnMinions,4000)
+
+function buy(type){
+
+if(type=="damage" && gold>=100){
+
+gold-=100
+player.damage+=10
+
+}
+
+if(type=="hp" && gold>=80){
+
+gold-=80
+player.max+=50
+player.hp+=50
+
+}
+
+if(type=="speed" && gold>=70){
+
+gold-=70
+player.speed+=0.3
+
+}
+
+}
+
+function gainXP(amount){
+
+xp+=amount
+
+if(xp>level*50 && level<15){
+
+xp=0
+level++
+
+player.max+=20
+player.hp=player.max
+player.damage+=2
+
+}
+
+}
+
+function attack(){
+
+let targets=[...heroes,...minions]
+
+targets.forEach(t=>{
+
+if(t.team!=player.team && dist(player,t)<40){
+
+t.hp-=player.damage
+
+}
+
+})
+
+}
+
+function skill1(){
+
+if(player.cd1>0) return
+
+heroes.forEach(h=>{
+
+if(dist(player,h)<120){
+
+h.hp-=40
+
+}
+
+})
+
+minions.forEach(m=>{
+
+if(m.team=="red" && dist(player,m)<120){
+
+m.hp-=40
+
+}
+
+})
+
+player.cd1=180
+
+}
+
+function skill2(){
+
+if(player.cd2>0) return
+
+heroes.forEach(h=>{
+
+if(dist(player,h)<60){
+
+h.hp-=80
+
+}
+
+})
+
+player.cd2=300
+
+}
+
+function update(){
+
+if(!gameStarted) return
+
+if(keys["w"]) player.y-=player.speed
+if(keys["s"]) player.y+=player.speed
+if(keys["a"]) player.x-=player.speed
+if(keys["d"]) player.x+=player.speed
+
+if(keys[" "]) attack()
+
+if(keys["n"]) skill1()
+if(keys["m"]) skill2()
+
+if(player.cd1>0) player.cd1--
+if(player.cd2>0) player.cd2--
+
+heroes.forEach(h=>{
+
+let targets=[player,...minions]
+
+let closest=null
+let d=9999
+
+targets.forEach(t=>{
+
+if(t.team!="red"){
+
+let td=dist(h,t)
+
+if(td<d){
+
+d=td
+closest=t
+
+}
+
+}
+
+})
+
+if(closest){
+
+h.x+=(closest.x-h.x)*0.01
+h.y+=(closest.y-h.y)*0.01
+
+if(d<30){
+
+closest.hp-=0.3
+
+}
+
+}
+
+})
+
+minions.forEach(m=>{
+
+if(m.team=="blue") m.x+=0.6
+else m.x-=0.6
+
+let enemies=[player,...heroes,...minions]
+
+enemies.forEach(e=>{
+
+if(e.team!=m.team && dist(m,e)<20){
+
+e.hp-=0.2
+
+}
+
+})
+
+})
+
+heroes=heroes.filter(h=>{
+
+if(h.hp<=0){
+
+gold+=120
+gainXP(40)
+
+return false
+
+}
+
+return true
+
+})
+
+minions=minions.filter(m=>{
+
+if(m.hp<=0){
+
+if(m.team=="red"){
+
+gold+=20
+gainXP(10)
+
+}
+
+return false
+
+}
+
+return true
+
+})
+
+document.getElementById("gold").textContent=gold
+document.getElementById("level").textContent=level
+
+}
+
+function draw(){
+
+ctx.clearRect(0,0,canvas.width,canvas.height)
+
+ctx.strokeStyle="#444"
+
+ctx.beginPath()
+
+ctx.moveTo(0,150)
+ctx.lineTo(1200,150)
+
+ctx.moveTo(0,350)
+ctx.lineTo(1200,350)
+
+ctx.moveTo(0,550)
+ctx.lineTo(1200,550)
+
+ctx.stroke()
+
+if(player){
+
+drawCircle(player.x,player.y,12,"cyan")
+drawHP(player.x,player.y,player.hp,player.max)
+
+}
+
+heroes.forEach(h=>{
+
+drawCircle(h.x,h.y,12,"red")
+drawHP(h.x,h.y,h.hp,h.max)
+
+})
+
+minions.forEach(m=>{
+
+drawCircle(m.x,m.y,6,m.team=="blue"?"#66f":"#f66")
+
+})
+
+}
+
+function loop(){
+
+update()
+draw()
+
+requestAnimationFrame(loop)
+
+}
+
+loop()
+
+</script>
+
+</body>
+</html>
